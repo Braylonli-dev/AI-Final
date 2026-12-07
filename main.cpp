@@ -67,7 +67,7 @@ struct Game {
 		return true;
 	}
 };
-// ---------- What the AI is allowed to know ----------
+
 struct Knowledge {
     Cell shots[N][N];          // the AI's view of every square
     vector<int> remaining;     // lengths of enemy ships still afloat
@@ -79,7 +79,7 @@ struct Knowledge {
     }
 };
 
-// ---------- Strategy 1: random shooter (baseline) ----------
+
 pair<int,int> randomShot(const Knowledge& k) {
     vector<pair<int,int>> open;
     for (int r = 0; r < N; r++)
@@ -88,7 +88,7 @@ pair<int,int> randomShot(const Knowledge& k) {
     return open[rng() % open.size()];
 }
 
-// ---------- Game loop ----------
+
 using Strategy = pair<int,int> (*)(const Knowledge&);
 
 int playGame(Strategy pick) {
