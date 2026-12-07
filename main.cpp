@@ -2,6 +2,11 @@
 #include <iostream>
 #include <random>
 #include <vector>
+#include <bitset>
+#include<fstream>
+#include<string>
+#include<iomanip>
+
 using namespace std;
 
 const int N = 10;                          // board = 10x10
@@ -9,6 +14,7 @@ const int LENS[5] = {5, 4, 3, 3, 2};       // carrier, battleship, cruiser, subm
 enum Cell { UNKNOWN, MISS, HIT, SUNK };
 
 mt19937 rng(12345);                        // fixed seed for reproducibility
+mt19937 boardRng(777);							//Generate our hidden board
 
 struct Game {
     int ship[N][N];                        // 0 = water, 1-5 = ship id
@@ -26,8 +32,8 @@ struct Game {
         for (int id = 1; id <= 5; id++) {
             int len = LENS[id - 1];
             while (true) {                                  // keep trying until this ship fits
-                int dir = rng() % 2;                        // 0 = horizontal, 1 = vertical
-                int r = rng() % N, c = rng() % N;           // random starting square
+                int dir = boardRng() % 2;                        // 0 = horizontal, 1 = vertical
+                int r = boardRng() % N, c = boardRng() % N;           // random starting square
                 int dr = dir, dc = 1 - dir;                 // step direction per square
                 int endR = r + dr * (len - 1);
                 int endC = c + dc * (len - 1);
@@ -47,6 +53,20 @@ struct Game {
             }
         }
     }
+	Cell fire(int r, int c, int& sunkId){
+		sunkId = 0;
+		int id = ship[r][c];
+		if(id == 0) return MISS;
+		hitsLeft[id]--;
+		if(hitsLeft[id] == 0) sunkId = id;
+		return HIT;
+	}
+
+	bool allSunk() const{
+		for(int id = 1; id <= 5; id++)
+			if (hitsLeft[id] > 0) return false;
+		return true;
+	}
 };
 
 int main() {
@@ -60,4 +80,15 @@ int main() {
         cout << "\n";
     }
     cout << "Occupied squares: " << occupied << "\n";
+
+	cout << "allSunk before: " << g.allSunk() << "\n";
+	int hits = 0, misses = 0, sunkCount = 0;
+	for(int r = 0; r < N; r++)
+		for(int c = 0; c < N; c++) {
+			int sunkId;
+			if(g.fire(r, c, sunkId) == HIT) hits++; else misses++;
+			if(sunkId) sunkCount++;
+	}
+	cout << " Hits: " << hits << " Misses: " << misses << " Sunk: " << sunkCount << "\n";
+	cout << "allSunk after: " << g.allSunk() << "\n";
 }
