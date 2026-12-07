@@ -67,27 +67,63 @@ struct Game {
 		return true;
 	}
 };
+// ---------- What the AI is allowed to know ----------
+struct Knowledge {
+    Cell shots[N][N];          // the AI's view of every square
+    vector<int> remaining;     // lengths of enemy ships still afloat
+
+    Knowledge() { reset(); }
+    void reset() {
+        for (auto& row : shots) fill(begin(row), end(row), UNKNOWN);
+        remaining.assign(begin(LENS), end(LENS));
+    }
+};
+
+// ---------- Strategy 1: random shooter (baseline) ----------
+pair<int,int> randomShot(const Knowledge& k) {
+    vector<pair<int,int>> open;
+    for (int r = 0; r < N; r++)
+        for (int c = 0; c < N; c++)
+            if (k.shots[r][c] == UNKNOWN) open.push_back({r, c});
+    return open[rng() % open.size()];
+}
+
+// ---------- Game loop ----------
+using Strategy = pair<int,int> (*)(const Knowledge&);
+
+int playGame(Strategy pick) {
+    Game g;
+    Knowledge k;
+    int count = 0;
+    while (!g.allSunk()) {
+        auto [r, c] = pick(k);                         // the strategy sees ONLY Knowledge
+        int sunkId = 0;
+        k.shots[r][c] = g.fire(r, c, sunkId);          // the game answers HIT or MISS
+        if (sunkId) {                                  // a ship sank: tell the AI
+            for (auto [sr, sc] : g.cells[sunkId]) k.shots[sr][sc] = SUNK;
+            auto it = find(k.remaining.begin(), k.remaining.end(), LENS[sunkId - 1]);
+            if (it != k.remaining.end()) k.remaining.erase(it);
+        }
+        count++;
+    }
+    return count;
+}
+
+void runBatch(const string& name, Strategy pick, int games, ofstream* csv = nullptr) {
+    boardRng.seed(777);                                // every strategy gets the same boards
+    vector<int> results;
+    for (int i = 0; i < games; i++) {
+        int shots = playGame(pick);
+        results.push_back(shots);
+        if (csv) *csv << name << "," << shots << "\n";
+    }
+    sort(results.begin(), results.end());
+    double sum = 0;
+    for (int x : results) sum += x;
+    cout << left << setw(22) << name << "mean " << fixed << setprecision(1) << sum / games
+         << "  median " << results[games / 2] << "  worst " << results.back() << "\n";
+}
 
 int main() {
-    Game g;
-    int occupied = 0;
-    for (int r = 0; r < N; r++) {
-        for (int c = 0; c < N; c++) {
-            cout << (g.ship[r][c] ? char('0' + g.ship[r][c]) : '.') << ' ';
-            if (g.ship[r][c]) occupied++;
-        }
-        cout << "\n";
-    }
-    cout << "Occupied squares: " << occupied << "\n";
-
-	cout << "allSunk before: " << g.allSunk() << "\n";
-	int hits = 0, misses = 0, sunkCount = 0;
-	for(int r = 0; r < N; r++)
-		for(int c = 0; c < N; c++) {
-			int sunkId;
-			if(g.fire(r, c, sunkId) == HIT) hits++; else misses++;
-			if(sunkId) sunkCount++;
-	}
-	cout << " Hits: " << hits << " Misses: " << misses << " Sunk: " << sunkCount << "\n";
-	cout << "allSunk after: " << g.allSunk() << "\n";
+    runBatch("random", randomShot, 1000);
 }
