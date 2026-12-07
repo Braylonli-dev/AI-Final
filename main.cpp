@@ -6,7 +6,6 @@
 #include<fstream>
 #include<string>
 #include<iomanip>
-
 using namespace std;
 
 const int N = 10;                          // board = 10x10
